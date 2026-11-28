@@ -404,8 +404,10 @@ for (const scenario of scenarios) {
       client = new loaded.RpcClient(options);
       client.onEvent(errors.rpcEvent);
       await client.start();
+      // Only a full read passes compactAt. Asked for the last line, GPT-6.2 Astra sometimes read
+      // just the final lines with offset and limit, so no compaction started.
       await turn(
-        "Use the read tool to read pad2.txt. Reply with the word on its last line. Then follow any compaction instruction.",
+        "Use the read tool to read all of pad2.txt in one call, without offset or limit. Reply with the word on its last line. Then follow any compaction instruction.",
       );
       let entries: SessionEntry[] = [];
       let resumed = false;
@@ -614,7 +616,7 @@ const cancellations: { mode: CancelMode | "native"; notice: RegExp }[] = [
  * `compact` and the `[Compaction required]` instruction.
  */
 const COMPACT_PROMPT =
-  "Use the read tool to read pad2.txt. Do not write any files. Then follow the compaction instruction. When you call compact, use exactly this message: Reply with only the word RESUMED.";
+  "Use the read tool to read all of pad2.txt in one call, without offset or limit. Do not write any files. Then follow the compaction instruction. When you call compact, use exactly this message: Reply with only the word RESUMED.";
 
 function hasCompactCall(entries: readonly SessionEntry[]): boolean {
   return entries.some(
