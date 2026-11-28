@@ -226,7 +226,6 @@ async function prepareLive(
     model: scenario.model,
     env: {
       PI_CODING_AGENT_DIR: agent,
-      PI_TELEMETRY: "0",
       ...(cancel ? { [CANCEL_MODE_ENV]: cancel } : {}),
       ...(hold ? { [HOLD_DIR_ENV]: temporary } : {}),
     },
