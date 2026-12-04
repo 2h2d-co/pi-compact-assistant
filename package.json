@@ -38,7 +38,7 @@
     "lint:fix": "oxlint --fix"
   },
   "devDependencies": {
-    "@2h2d/oxlint-config": "0.1.5",
+    "@2h2d/oxlint-config": "0.1.6",
     "@2h2d/ts-config": "0.0.1",
     "@earendil-works/pi-ai": "1.7.0",
     "@earendil-works/pi-coding-agent": "1.7.0",
@@ -46,7 +46,7 @@
     "@types/node": "22.20.7",
     "oxfmt": "0.80.0",
     "oxlint": "1.95.0",
-    "oxlint-tsgolint": "7.0.2008",
+    "oxlint-tsgolint": "7.0.2009",
     "pi-anthropic-compat": "0.0.25",
     "pi-openai-codex-compat": "0.0.39",
     "pi-system-prompt-patcher": "0.0.19",
