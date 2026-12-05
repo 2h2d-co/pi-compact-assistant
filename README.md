@@ -11,9 +11,10 @@ automatic compaction interrupts it.
 - `compact` runs Pi's compaction after the turn ends, then delivers the model's continuation
   message and resumes the agent.
 
-The instruction is a mid-conversation system message. Anthropic receives it as a `system`
-message and OpenAI Codex as a `developer` message, in place in the conversation. The leading
-system prompt, Anthropic's `system` field or Codex's first developer message, stays unchanged.
+The instruction is a mid-conversation system message. Anthropic Messages receives it as a
+`system` message, and the OpenAI Responses APIs of OpenAI Codex and the OpenAI API as a
+`developer` message, in place in the conversation. The leading system prompt, Anthropic's
+`system` field or the first developer message, stays unchanged.
 
 ## Requirements and loading
 
@@ -47,6 +48,7 @@ Settings are read from `~/.pi/agent/pi-compact-assistant.json` when a session st
     "anthropic/claude-opus-5-5": { "compactAt": 500000 },
     "anthropic/claude-fable-5-1": { "compactAt": 500000 },
     "openai-codex/gpt-6.2-sol": { "compactAt": "75%" },
+    "openai/gpt-6.2-sol": { "compactAt": "75%" },
     "openai-codex/gpt-5.6-luna": false
   }
 }
@@ -59,8 +61,10 @@ Settings are read from `~/.pi/agent/pi-compact-assistant.json` when a session st
 | `models`  | `{ "compactAt": ... }` or `false`, keyed by exact `provider/modelId` | `{}`                     |
 
 `compactAt` is a whole token count, such as `500000`, or a percentage of the model's context
-window, such as `"80%"`. Keys are exact and case-sensitive. Earlier versions also read
-`prepareAt`. This version ignores it, so settings files that still set it stay valid.
+window, such as `"80%"`. Keys are exact and case-sensitive, and name the provider the model is
+selected under, such as `anthropic-api/claude-opus-5-5` for a `models.json` provider named
+`anthropic-api`. Earlier versions also read `prepareAt`. This version ignores it, so settings
+files that still set it stay valid.
 
 An invalid file disables the extension for the session. Interactive and RPC sessions show an
 error.
@@ -113,15 +117,28 @@ version skips such instructions in resumed sessions.
 
 ### Supported models
 
-The extension instructs only models that meet all of these conditions:
+The extension selects models by Pi API, not by provider name. It instructs only models that meet
+all of these conditions:
 
-- the provider is `anthropic` or `openai-codex`, the request paths the live tests cover;
-- Pi marks the model as accepting system messages mid-conversation. Pi 1.8.0 marks Claude Fable 5,
-  Fable 5.1, Fable 5.2, Opus 4.8, Opus 5, Opus 5.5, Sonnet 5.5, and Haiku 5.5, and the Codex
-  GPT-5.6, GPT-6, GPT-6.1, and GPT-6.2 models this way. For other models Pi would fold each
-  instruction into the leading system prompt, which changes the cached prefix; and
+- the model uses the `anthropic-messages`, `openai-responses`, or `openai-codex-responses` API,
+  the request paths the live tests cover. Any provider qualifies: Pi's `anthropic`, `openai`, and
+  `openai-codex` providers, and a `models.json` provider such as a second Anthropic provider with
+  its own API key or a gateway;
+- Pi marks the model as accepting system messages mid-conversation
+  (`compat.supportsMidConvoSystemMessages`). Pi 1.8.0 marks Claude Fable 5, Fable 5.1, Fable 5.2,
+  Opus 4.8, Opus 5, Opus 5.5, Sonnet 5.5, and Haiku 5.5, and the GPT-5.6, GPT-6, GPT-6.1, and
+  GPT-6.2 models of the `openai-codex` and `openai` providers this way, except the `openai`
+  Cyber and Healthcare variants. For other models Pi would
+  fold each instruction into the leading system prompt, which changes the cached prefix. A
+  `models.json` provider must copy the flag into its models' `compat`, and a gateway model that
+  lacks it can get it through `modelOverrides`; and
 - for `openai-codex`, a loaded `pi-openai-codex-compat` is 0.0.23 or later. The extension reads
   its version from the loaded package. Older versions drop the instruction from Codex requests.
+
+The live tests cover Pi's `anthropic`, `openai-codex`, and `openai` providers and a `models.json`
+provider at `https://api.anthropic.com`. A gateway on a supported API must deliver Pi's
+mid-conversation messages and tool changes unchanged. That is the configuration's
+responsibility; the extension does not check it.
 
 Other models get no instructions, even ones recorded while a supported model was selected. A model
 with its own settings entry, or any Codex model with an outdated `pi-openai-codex-compat`, shows an
@@ -146,14 +163,16 @@ a session starts, the model changes, or the session branch changes. Pi appends t
 transcript, so the tool reaches the model with the same request as the `[Compaction required]`
 instruction:
 
-- Anthropic models that accept mid-conversation tool changes receive an inline
-  `tool_definition`. The request's top-level `tools` field keeps the first request's tools, so
-  the cached prefix stays valid.
-- Pi's built-in Codex provider adds the tool with an `additional_tools` item in place in the
-  conversation, and the top-level `tools` field stays unchanged.
+- Anthropic models that accept mid-conversation tool changes
+  (`compat.supportsMidConvoToolChanges`) receive an inline `tool_definition`. The request's
+  top-level `tools` field keeps the first request's tools, so the cached prefix stays valid.
+- Pi's built-in Responses adapters, for OpenAI Codex and the OpenAI API, add the tool with an
+  `additional_tools` item in place in the conversation when the model sets
+  `compat.supportsAdditionalTools`, and the top-level `tools` field stays unchanged.
 - `pi-openai-codex-compat` sends the complete current tool set in the top-level `tools` field on
-  every request. Adding `compact` costs one prompt-cache miss, at the request that carries the
-  compaction instruction.
+  every request, on both routes. Pi does the same for models without those flags, such as
+  OpenCode's Claude models in Pi 1.8.0. Adding `compact` then costs one prompt-cache miss, at the
+  request that carries the compaction instruction.
 
 `compact` has no system prompt guidelines, so declaring it leaves the system prompt unchanged.
 The instruction, the tool description, and the cancellation notice carry its guidance.
@@ -227,16 +246,20 @@ never files, processes, or permissions.
 ## Compat extensions
 
 - **`pi-anthropic-compat`**: the native Anthropic compaction handles `compact`. Live tests pass
-  with Claude Fable 5.2, Opus 5.5, Sonnet 5.5, and Haiku 5.5.
-- Without a compat extension, Pi's built-in Anthropic provider receives the instruction as a system
-  message, and Pi writes the summary. Live tests pass with Claude Fable 5.2, Opus 5.5, Sonnet
-  5.5, and Haiku 5.5.
+  with Claude Fable 5.2, Opus 5.5, Sonnet 5.5, and Haiku 5.5, through Pi's `anthropic` provider
+  and a `models.json` provider at `https://api.anthropic.com` with its own API key. Version 0.0.26
+  and later serve providers other than `anthropic` at their configured endpoints.
+- Without a compat extension, Pi's built-in Anthropic adapter receives the instruction as a
+  system message, and Pi writes the summary. Live tests pass with Claude Fable 5.2, Opus 5.5,
+  Sonnet 5.5, and Haiku 5.5 through both providers.
 - **`pi-openai-codex-compat`** 0.0.23 or later: Codex remote compaction handles `compact`, and the
   instruction reaches Codex as a developer message. Live tests pass with GPT-6.2 Sol and GPT-6.2
   Astra. Version 0.0.22 and earlier drop the instruction, because they build Codex requests only
-  from the stored session.
-- Without a compat extension, Pi's built-in Codex provider receives the instruction as a developer
-  message, and Pi writes the summary. Live tests pass with GPT-6.2 Sol and GPT-6.2 Astra.
+  from the stored session. Version 0.0.41 and later also serve Pi's `openai` provider with an
+  OpenAI API key, where live tests pass with the same models.
+- Without a compat extension, Pi's built-in Responses adapters receive the instruction as a
+  developer message, and Pi writes the summary. Live tests pass with GPT-6.2 Sol and GPT-6.2
+  Astra through `openai-codex` and `openai`.
 
 ## Development
 
@@ -254,7 +277,11 @@ npm run pack:dry
 uses your Pi login through an isolated agent directory, loads the pinned system prompt patcher and
 the provider's compat extension, and checks that the instruction reaches the provider payload as a
 mid-conversation item beside an unchanged top-level system prompt, the model calls `compact`,
-compaction runs, and the agent resumes with earlier facts intact. They also check that the
+compaction runs, and the agent resumes with earlier facts intact. The lifecycle runs through Pi's
+`anthropic`, `openai-codex`, and `openai` providers, and through a `models.json` provider at
+`https://api.anthropic.com`. Set `PI_COMPACT_ASSISTANT_LIVE_ANTHROPIC_API_KEY` to an Anthropic
+API key for that provider; without it those tests fail. The `openai` tests use the OpenAI API key
+Pi stores for that provider. They also check that the
 provider payload declares `compact` only in requests that carry the compaction instruction,
 that compaction withdraws it, and that the top-level `tools` field stays unchanged except with
 `pi-openai-codex-compat`. Further scenarios first measure the context after a small turn and set

@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- Select models by Pi API instead of provider name. Any provider whose model uses
+  `anthropic-messages`, `openai-responses`, or `openai-codex-responses` and accepts system
+  messages mid-conversation now gets the instructions and `compact`. This covers Pi's `openai`
+  provider with an OpenAI API key, through Pi's adapter or `pi-openai-codex-compat` 0.0.41, and a
+  `models.json` provider beside `anthropic`, such as a second Anthropic provider with its own API
+  key, through Pi's adapter or `pi-anthropic-compat`.
+
 ## [0.0.13] - 2026-12-05
 
 ### Changed

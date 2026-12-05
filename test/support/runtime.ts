@@ -26,8 +26,10 @@ export const CONTEXT_WINDOW = 100_000;
 export const FOLDING_MODEL_ID = "faux-folding";
 
 export interface RuntimeOptions {
-  /** Provider name of the scripted model. Defaults to the supported `anthropic`. */
+  /** Provider name of the scripted model. Defaults to `anthropic`. */
   provider?: string;
+  /** Pi API of the scripted model. Defaults to the supported `anthropic-messages`. */
+  api?: string;
   /** Whether the scripted model accepts mid-conversation system messages. Defaults to true. */
   midConversation?: boolean;
   /** Extension files Pi loads from disk, so their source metadata names real paths. */
@@ -98,6 +100,7 @@ export async function testRuntime(
   }
   const faux = fauxProvider({
     provider: options.provider ?? "anthropic",
+    api: options.api ?? "anthropic-messages",
     models: [
       { id: "faux-1", contextWindow: CONTEXT_WINDOW },
       { id: FOLDING_MODEL_ID, contextWindow: CONTEXT_WINDOW },

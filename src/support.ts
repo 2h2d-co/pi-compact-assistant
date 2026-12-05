@@ -5,8 +5,16 @@ import { atLeastVersion } from "./pi-version.ts";
 
 type ContextModel = NonNullable<ExtensionContext["model"]>;
 
-/** Providers whose request paths the live tests cover. */
-export const SUPPORTED_PROVIDERS: readonly string[] = ["anthropic", "openai-codex"];
+/**
+ * Pi APIs whose request paths the live tests cover, through any provider that uses them: Pi's
+ * `anthropic`, `openai`, and `openai-codex` providers, or a `models.json` provider such as a
+ * second Anthropic provider with its own API key.
+ */
+export const SUPPORTED_APIS: readonly string[] = [
+  "anthropic-messages",
+  "openai-responses",
+  "openai-codex-responses",
+];
 export const CODEX_PROVIDER = "openai-codex";
 export const CODEX_COMPAT_PACKAGE = "pi-openai-codex-compat";
 /** Earlier versions build Codex requests only from the stored session and drop the instructions. */
@@ -35,12 +43,14 @@ export function unsupportedReason(
   codexCompatProblem: string | undefined,
 ): string | undefined {
   const key = `${model.provider}/${model.id}`;
-  if (!SUPPORTED_PROVIDERS.includes(model.provider)) {
-    return `${key} uses the ${model.provider} provider. Supported providers are ${SUPPORTED_PROVIDERS.join(" and ")}.`;
+  const api: unknown = model.api;
+  if (typeof api !== "string" || !SUPPORTED_APIS.includes(api)) {
+    return `${key} uses the ${String(api)} API. Supported APIs are ${SUPPORTED_APIS.join(", ")}.`;
   }
   if (!acceptsMidConversationSystemMessages(model)) {
     return `${key} does not accept system messages mid-conversation.`;
   }
+  // Versions of pi-openai-codex-compat that drop the instructions serve only this provider.
   if (model.provider === CODEX_PROVIDER && codexCompatProblem) return codexCompatProblem;
   return undefined;
 }

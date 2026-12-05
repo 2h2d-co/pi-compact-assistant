@@ -361,18 +361,67 @@ async function codexCompatPackage(version: string): Promise<{ entry: string; roo
   return { entry, root };
 }
 
-test("only supported providers and models receive instructions", async () => {
-  assert.equal((await instructionsAfterLargeRequest({})).length, 1);
-  assert.equal((await instructionsAfterLargeRequest({ provider: "openai-codex" })).length, 1);
-  // Another provider, even with an explicit entry, and a model that would fold system messages.
+test("models are selected by API and Pi's mid-conversation flag, whatever the provider", async () => {
+  for (const options of [
+    {},
+    // A second Anthropic provider, such as a models.json provider with its own API key.
+    { provider: "anthropic-api" },
+    { provider: "openai", api: "openai-responses" },
+    { provider: "openai-codex", api: "openai-codex-responses" },
+    // A gateway on a supported API whose models.json entry sets the flag.
+    { provider: "opencode", api: "openai-responses" },
+  ]) {
+    assert.equal((await instructionsAfterLargeRequest(options)).length, 1, JSON.stringify(options));
+  }
+  // Another API, even with an explicit entry, and models that would fold system messages.
   assert.deepEqual(
     await instructionsAfterLargeRequest(
-      { provider: "opencode" },
-      { models: { "opencode/faux-1": { compactAt: 20000 } } },
+      { provider: "openrouter", api: "openai-completions" },
+      { models: { "openrouter/faux-1": { compactAt: 20000 } } },
     ),
     [],
   );
   assert.deepEqual(await instructionsAfterLargeRequest({ midConversation: false }), []);
+  assert.deepEqual(
+    await instructionsAfterLargeRequest({ provider: "openrouter", midConversation: false }),
+    [],
+  );
+});
+
+test("an unsupported model with its own entry shows why it is skipped", async () => {
+  const notices = async (settings: unknown, options: RuntimeOptions) => {
+    const { runtime, faux, errors, ui } = await testRuntime(settings, undefined, "rpc", false, {
+      ...options,
+      ui: true,
+    });
+    try {
+      faux.setResponses([fauxAssistantMessage("ok"), fauxAssistantMessage("ok")]);
+      await runtime.session.prompt("first request");
+      await runtime.session.prompt("second request");
+      assert.deepEqual(errors, []);
+      return ui.notices;
+    } finally {
+      await runtime.dispose();
+    }
+  };
+  const completions = { provider: "openrouter", api: "openai-completions" };
+  assert.deepEqual(
+    await notices({ models: { "openrouter/faux-1": { compactAt: 20000 } } }, completions),
+    [
+      "pi-compact-assistant skips openrouter/faux-1. openrouter/faux-1 uses the openai-completions API. Supported APIs are anthropic-messages, openai-responses, openai-codex-responses.",
+    ],
+  );
+  assert.deepEqual(
+    await notices(
+      { models: { "openrouter/faux-1": { compactAt: 20000 } } },
+      { provider: "openrouter", midConversation: false },
+    ),
+    [
+      "pi-compact-assistant skips openrouter/faux-1. openrouter/faux-1 does not accept system messages mid-conversation.",
+    ],
+  );
+  // Models covered only by the default are skipped silently.
+  assert.deepEqual(await notices(SETTINGS, completions), []);
 });
 
 test("compact is declared only to supported models the settings enable", async () => {
@@ -402,8 +451,16 @@ test("compact is declared only to supported models the settings enable", async (
     }
   };
   assert.deepEqual(await declared(SETTINGS), [false, true]);
+  assert.deepEqual(await declared(SETTINGS, { provider: "anthropic-api" }), [false, true]);
+  assert.deepEqual(await declared(SETTINGS, { provider: "openai", api: "openai-responses" }), [
+    false,
+    true,
+  ]);
   // Unsupported models.
-  assert.deepEqual(await declared(SETTINGS, { provider: "opencode" }), [false, false]);
+  assert.deepEqual(
+    await declared(SETTINGS, { provider: "openrouter", api: "openai-completions" }),
+    [false, false],
+  );
   assert.deepEqual(await declared(SETTINGS, { midConversation: false }), [false, false]);
   // Disabled models, including an invalid settings file, which disables every model.
   assert.deepEqual(await declared({ default: false }), [false, false]);
@@ -500,12 +557,20 @@ test("Codex models require pi-openai-codex-compat 0.0.23 or later when it is loa
     try {
       const codex = await instructionsAfterLargeRequest({
         provider: "openai-codex",
+        api: "openai-codex-responses",
         extensionPaths: [compat.entry],
       });
       assert.equal(codex.length, expected, version);
       // Anthropic models do not depend on the Codex extension.
       const anthropic = await instructionsAfterLargeRequest({ extensionPaths: [compat.entry] });
       assert.equal(anthropic.length, 1, version);
+      // Versions before 0.0.41 leave the OpenAI API to Pi's adapter, which keeps the instructions.
+      const openai = await instructionsAfterLargeRequest({
+        provider: "openai",
+        api: "openai-responses",
+        extensionPaths: [compat.entry],
+      });
+      assert.equal(openai.length, 1, version);
     } finally {
       await rm(compat.root, { recursive: true, force: true });
     }

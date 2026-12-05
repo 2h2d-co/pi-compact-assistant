@@ -42,13 +42,15 @@ export function resolveReplacementFile(configured: string, settingsPath: string)
 /**
  * Copies the effective replacement rules for one provider and model into an isolated agent
  * directory unchanged, and writes settings that make the actual patcher read the copy. The
- * source settings and rule files stay unchanged.
+ * source settings and rule files stay unchanged. With `targetProvider`, the rules apply to that
+ * provider instead, such as a `models.json` provider that serves the same Anthropic models.
  */
 export async function isolatePromptPatcher(options: {
   sourceAgentDir: string;
   agentDir: string;
   provider: string;
   model: string;
+  targetProvider?: string;
 }): Promise<void> {
   const sourceSettings = join(options.sourceAgentDir, PATCHER_SETTINGS_FILE);
   const configured = existsSync(sourceSettings)
@@ -72,7 +74,11 @@ export async function isolatePromptPatcher(options: {
   await writeFile(
     join(options.agentDir, PATCHER_SETTINGS_FILE),
     JSON.stringify({
-      providers: { [options.provider]: { models: { [options.model]: ISOLATED_REPLACEMENT_FILE } } },
+      providers: {
+        [options.targetProvider ?? options.provider]: {
+          models: { [options.model]: ISOLATED_REPLACEMENT_FILE },
+        },
+      },
     }),
   );
 }

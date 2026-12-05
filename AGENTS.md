@@ -12,10 +12,18 @@
   messages: compaction snapshots replay persisted system content into the next prompt.
 - Keep an instruction's text and position identical across requests so prompt-cache prefixes stay
   valid.
+- Select models by Pi API and Pi's compat flags, never by provider name. Gateways that alter Pi's
+  mid-conversation messages or tool changes are the user's configuration problem; add no
+  safeguards for them.
 - Test instructions at the provider boundary. Live tests must cover Anthropic and Codex through
   the packaged Pi CLI with the system prompt patcher and the provider's compat extension.
   Every Anthropic case runs on each newest Claude model in `test/support/live-models.ts`, and
   every Codex scenario on each newest-generation Codex model, now GPT-6.2 Sol and Astra.
+  The lifecycle also runs, with and without the compat extension, through Pi's `openai`
+  provider on each newest Codex model and through a `models.json` Anthropic provider at
+  `https://api.anthropic.com` on each newest Claude model.
+  `PI_COMPACT_ASSISTANT_LIVE_ANTHROPIC_API_KEY` supplies that provider's key; a missing key
+  fails those tests.
   They also cover a real pi-anthropic-compat cancellation whose published reason reaches the
   notice. Anthropic scenarios assert that the request adding `compact` and the native summary
   request read the prompt cache, including a session that starts with a `!` shell command.

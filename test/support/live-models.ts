@@ -8,3 +8,9 @@ export const NEWEST_CLAUDE_MODELS = [
   "claude-sonnet-5-5",
   "claude-haiku-5-5",
 ] as const;
+
+/**
+ * Every model of the newest Codex generation. Every Codex scenario runs on each of them, through
+ * OpenAI Codex and the OpenAI API alike.
+ */
+export const NEWEST_CODEX_MODELS = ["gpt-6.2-sol", "gpt-6.2-astra"] as const;

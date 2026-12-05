@@ -17,6 +17,7 @@ import { setTimeout } from "node:timers/promises";
 import { test, type TestContext } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { stripVTControlCharacters } from "node:util";
+import { getModel } from "@earendil-works/pi-ai/compat";
 import {
   calculateContextTokens,
   getAgentDir,
@@ -27,7 +28,7 @@ import { CONTINUATION_TYPE, INSTRUCTION_TYPE, NOTICE_TYPE } from "../src/extensi
 import { SETTINGS_FILE_NAME } from "../src/settings.ts";
 import { CANCEL_MODE_ENV, type CancelMode } from "./support/cancel-probe.ts";
 import { describeFailure, errorLog } from "./support/error-log.ts";
-import { NEWEST_CLAUDE_MODELS } from "./support/live-models.ts";
+import { NEWEST_CLAUDE_MODELS, NEWEST_CODEX_MODELS } from "./support/live-models.ts";
 import { HOLD_DIR_ENV, STARTED_FILE, TYPED_FILE } from "./support/compaction-probe.ts";
 import {
   archiveEntries,
@@ -148,6 +149,46 @@ interface Scenario {
   compat: string | undefined;
   settings: { file: string; value: unknown } | undefined;
   shellFirst?: boolean;
+  /**
+   * A `models.json` provider other than `anthropic` at api.anthropic.com with its own API key,
+   * such as a direct Anthropic API provider beside a Claude subscription.
+   */
+  secondAnthropic?: boolean;
+}
+
+/** The `models.json` provider of {@link Scenario.secondAnthropic} scenarios. */
+const SECOND_ANTHROPIC_PROVIDER = "anthropic-api-live";
+const SECOND_ANTHROPIC_BASE_URL = "https://api.anthropic.com";
+const SECOND_ANTHROPIC_KEY_VARIABLE = "PI_COMPACT_ASSISTANT_LIVE_ANTHROPIC_API_KEY";
+
+/**
+ * Write the second Anthropic provider into `models.json`. Its models copy Pi's `anthropic`
+ * catalog entries, compat flags included, as a user's `models.json` copy does. Pi reads the key
+ * from the environment, so it is never written to disk.
+ */
+async function writeSecondAnthropicProvider(agent: string, model: string): Promise<void> {
+  assert.ok(
+    process.env[SECOND_ANTHROPIC_KEY_VARIABLE],
+    `Set ${SECOND_ANTHROPIC_KEY_VARIABLE} to an Anthropic API key to run the second Anthropic provider live tests.`,
+  );
+  const claude = NEWEST_CLAUDE_MODELS.find((id) => id === model);
+  assert.ok(claude, `${model} is one of the newest Claude models.`);
+  const catalog = getModel("anthropic", claude);
+  assert.ok(catalog, `Pi's catalog contains ${model}.`);
+  const { provider: _provider, api: _api, baseUrl: _baseUrl, ...definition } = catalog;
+  await writeFile(
+    join(agent, "models.json"),
+    JSON.stringify({
+      providers: {
+        [SECOND_ANTHROPIC_PROVIDER]: {
+          baseUrl: SECOND_ANTHROPIC_BASE_URL,
+          api: "anthropic-messages",
+          apiKey: `$${SECOND_ANTHROPIC_KEY_VARIABLE}`,
+          models: [definition],
+        },
+      },
+    }),
+  );
 }
 
 /**
@@ -197,9 +238,12 @@ async function prepareLive(
   await isolatePromptPatcher({
     sourceAgentDir: realAgentDir,
     agentDir: agent,
-    provider: scenario.provider,
+    // The second Anthropic provider gets the rules of Pi's `anthropic` provider for its model.
+    provider: scenario.secondAnthropic ? "anthropic" : scenario.provider,
     model: scenario.model,
+    targetProvider: scenario.provider,
   });
+  if (scenario.secondAnthropic) await writeSecondAnthropicProvider(agent, scenario.model);
   await writeFile(
     join(agent, "settings.json"),
     JSON.stringify({
@@ -315,43 +359,38 @@ const anthropicCompatScenario = (model: string): Scenario => ({
   compat: "pi-anthropic-compat",
   settings: anthropicCompatSettings,
 });
+const secondAnthropicScenario = (model: string, compat: boolean): Scenario => ({
+  provider: SECOND_ANTHROPIC_PROVIDER,
+  model,
+  role: "system",
+  // pi-anthropic-compat serves native compaction there through its default endpoint.
+  compat: compat ? "pi-anthropic-compat" : undefined,
+  settings: compat ? anthropicCompatSettings : undefined,
+  secondAnthropic: true,
+});
+const codexModelScenarios = (provider: "openai-codex" | "openai"): Scenario[] =>
+  NEWEST_CODEX_MODELS.flatMap((model) => [
+    // Pi AI's Responses adapter sends the instruction and summarizes with Pi's compaction.
+    { provider, model, role: "developer", compat: undefined, settings: undefined },
+    { provider, model, role: "developer", compat: "pi-openai-codex-compat", settings: undefined },
+  ]);
 const scenarios: Scenario[] = [
   ...NEWEST_CLAUDE_MODELS.flatMap((model) => [
     anthropicCompatScenario(model),
     // Pi's built-in Anthropic provider sends the instructions and summarizes with Pi's compaction.
     { provider: "anthropic", model, role: "system", compat: undefined, settings: undefined },
   ]),
-  {
-    provider: "openai-codex",
-    model: "gpt-6.2-sol",
-    role: "developer",
-    compat: undefined,
-    settings: undefined,
-  },
-  {
-    provider: "openai-codex",
-    model: "gpt-6.2-sol",
-    role: "developer",
-    compat: "pi-openai-codex-compat",
-    settings: undefined,
-  },
-  {
-    provider: "openai-codex",
-    model: "gpt-6.2-astra",
-    role: "developer",
-    compat: undefined,
-    settings: undefined,
-  },
-  {
-    provider: "openai-codex",
-    model: "gpt-6.2-astra",
-    role: "developer",
-    compat: "pi-openai-codex-compat",
-    settings: undefined,
-  },
+  ...codexModelScenarios("openai-codex"),
   // A `!` shell command before the first prompt comes ahead of Pi's prompt in the transcript.
   // pi-anthropic-compat moves the prompt first, so adding `compact` keeps the prompt cache.
   ...NEWEST_CLAUDE_MODELS.map((model) => ({ ...anthropicCompatScenario(model), shellFirst: true })),
+  // Providers other than Pi's `anthropic` and `openai-codex`, selected by their API.
+  ...NEWEST_CLAUDE_MODELS.flatMap((model) => [
+    secondAnthropicScenario(model, true),
+    secondAnthropicScenario(model, false),
+  ]),
+  // The OpenAI API with an API key, which pi-openai-codex-compat serves since 0.0.41.
+  ...codexModelScenarios("openai"),
 ];
 for (const scenario of scenarios) {
   test(
@@ -489,8 +528,8 @@ for (const scenario of scenarios) {
         false,
         "Compaction withdraws compact.",
       );
-      // Anthropic and Pi AI's Codex adapter add `compact` inside the conversation and keep the
-      // top-level tools of the request before, which Pi AI's Codex adapter leaves empty.
+      // Anthropic and Pi AI's Responses adapters add `compact` inside the conversation and keep
+      // the top-level tools of the request before, which Pi AI's Responses adapters leave empty.
       // pi-openai-codex-compat sends the complete current tool set at the top level by design, so
       // adding `compact` changes it.
       const topLevelChange = scenario.compat === "pi-openai-codex-compat";
@@ -536,7 +575,8 @@ for (const scenario of scenarios) {
       // A compat extension supplies the native compaction. Without one, Pi summarizes.
       assert.equal(Boolean(compactionEntry.fromHook), scenario.compat !== undefined);
       let cacheReport = "";
-      if (scenario.provider === "anthropic") {
+      // The system role marks Anthropic Messages requests, whatever the provider.
+      if (scenario.role === "system") {
         // Adding `compact` keeps everything the request before cached. The native summary request
         // leaves out the compaction instruction, so it reads the prefix cached before it.
         const usage = (request: { entry: number }) => {
