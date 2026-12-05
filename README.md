@@ -297,6 +297,14 @@ on macOS or Linux, checks that the recorded instruction appears in the transcrip
 input during compaction, and checks that the input follows the continuation.
 Release validation runs it against the exact release archive.
 
+Every live test reports its measured usage as a test diagnostic, also when it fails: requests and
+input, cache-write, cache-read, and output tokens per provider and model, with the cost Pi records
+for them. That covers every response, compaction summary, and usage entry in the test's Pi
+session. The run ends with totals per model and the cost per provider. Pi prices the requests
+at its catalog rates unless the provider reports a billed cost. Subscription logins, such as
+Pi's `anthropic` and `openai-codex` OAuth, are not billed per token, so their figure is what the
+same requests would cost at API prices.
+
 ## Packaging
 
 `.github/npm-package-files` is the authoritative package-content allowlist used by the local release

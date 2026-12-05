@@ -14,7 +14,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { setTimeout } from "node:timers/promises";
-import { test, type TestContext } from "node:test";
+import { test, after, type TestContext } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { stripVTControlCharacters } from "node:util";
 import { getModel } from "@earendil-works/pi-ai/compat";
@@ -28,6 +28,7 @@ import { CONTINUATION_TYPE, INSTRUCTION_TYPE, NOTICE_TYPE } from "../src/extensi
 import { SETTINGS_FILE_NAME } from "../src/settings.ts";
 import { CANCEL_MODE_ENV, type CancelMode } from "./support/cancel-probe.ts";
 import { describeFailure, errorLog } from "./support/error-log.ts";
+import { UsageLedger } from "./support/usage-log.ts";
 import { NEWEST_CLAUDE_MODELS, NEWEST_CODEX_MODELS } from "./support/live-models.ts";
 import { HOLD_DIR_ENV, STARTED_FILE, TYPED_FILE } from "./support/compaction-probe.ts";
 import {
@@ -51,6 +52,12 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const piVersion = manifest.devDependencies["@earendil-works/pi-coding-agent"];
 
 const FACTS = "project Lantern, language TypeScript, port 4317, storage SQLite";
+
+/** Tokens and cost of every live test, reported per test and for the whole run. */
+const liveUsage = new UsageLedger();
+after((context) => {
+  liveUsage.report(context);
+});
 
 function isRpcClientModule(value: unknown): value is RpcClientModule {
   return (
@@ -201,7 +208,12 @@ async function prepareLive(
   { cancel, hold = false }: { cancel?: CancelMode; hold?: boolean } = {},
 ) {
   const temporary = await mkdtemp(join(tmpdir(), "pi-compact-assistant-live-"));
-  t.after(() => rm(temporary, { recursive: true, force: true }));
+  const sessionFile = join(temporary, "session.jsonl");
+  // Usage is read from the session before the session is removed, also when the test fails.
+  t.after(async () => {
+    await liveUsage.record(t, sessionFile);
+    await rm(temporary, { recursive: true, force: true });
+  });
   // A release passes its exact staged-index archive; otherwise pack this worktree.
   const archive = await packageArchive(root, temporary, process.env["PI_PACKAGE_ARCHIVE"]);
   assert.deepEqual(await archiveEntries(archive), await expectedArchiveEntries(root));
@@ -261,7 +273,6 @@ async function prepareLive(
   await mkdir(work);
   await writeFile(join(work, "facts.txt"), `${FACTS}\n`);
   await writeFile(join(work, "pad2.txt"), pad(7000, "cobalt"));
-  const sessionFile = join(temporary, "session.jsonl");
 
   const options = {
     cliPath: cli,
