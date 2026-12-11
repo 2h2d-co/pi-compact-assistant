@@ -261,6 +261,9 @@ async function prepareLive(
     JSON.stringify({
       retry: { enabled: false, provider: { maxRetries: 0 } },
       compaction: { enabled: false, keepRecentTokens: 1 },
+      // The interactive TUI tests run fullscreen, Pi's default, where Pi plays a one-time Radius
+      // intro that takes the keyboard.
+      radiusIntroShown: true,
     }),
   );
   if (scenario.settings) {
