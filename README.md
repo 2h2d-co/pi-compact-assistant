@@ -18,8 +18,8 @@ The instruction is a mid-conversation system message. Anthropic Messages receive
 
 ## Requirements and loading
 
-Tested with Pi **1.9.1** and Node.js **22.24.0**. The package requires Pi `>=1.9.1 <1.10.0` and
-Node.js `>=22.19.0`. The extension refuses to load on a Pi older than 1.9.1, because Pi does not
+Tested with Pi **1.10.0** and Node.js **22.24.0**. The package requires Pi `>=1.10.0 <1.11.0` and
+Node.js `>=22.19.0`. The extension refuses to load on a Pi older than 1.10.0, because Pi does not
 enforce the peer range when it installs packages.
 
 **Pi's virtual models are not supported.** Pi's experimental virtual models, registered with
@@ -125,11 +125,11 @@ all of these conditions:
   `openai-codex` providers, and a `models.json` provider such as a second Anthropic provider with
   its own API key or a gateway;
 - Pi marks the model as accepting system messages mid-conversation
-  (`compat.supportsMidConvoSystemMessages`). Pi 1.9.1 marks Claude Fable 5, Fable 5.1, Fable 5.2,
-  Opus 4.8, Opus 5, Opus 5.5, Sonnet 5.5, and Haiku 5.5, the GPT-5.6, GPT-6, GPT-6.1, and GPT-6.2
-  models of the `openai-codex` and `openai` providers, and the `openai` provider's GPT-5.4,
-  GPT-5.4 mini, GPT-5.4 Pro, and GPT-5.5 this way, except the `openai` Cyber and Healthcare
-  variants. For other models Pi would
+  (`compat.supportsMidConvoSystemMessages`). Pi 1.10.0 marks Claude Fable 5, Fable 5.1, Fable 5.2,
+  Opus 4.8, Opus 5, Opus 5.5, Sonnet 5.5, and Haiku 5.5, the GPT-5.6, GPT-6, GPT-6.1, GPT-6.2,
+  and GPT-6.3 models of the `openai-codex` and `openai` providers, and the `openai` provider's
+  GPT-5.4, GPT-5.4 mini, GPT-5.4 Pro, and GPT-5.5 this way, except the `openai` Cyber and
+  Healthcare variants. For other models Pi would
   fold each instruction into the leading system prompt, which changes the cached prefix. A
   `models.json` provider must copy the flag into its models' `compat`, and a gateway model that
   lacks it can get it through `modelOverrides`; and
@@ -172,7 +172,7 @@ instruction:
   `compat.supportsAdditionalTools`, and the top-level `tools` field stays unchanged.
 - `pi-openai-codex-compat` sends the complete current tool set in the top-level `tools` field on
   every request, on both routes. Pi does the same for models without those flags, such as
-  OpenCode's Claude models in Pi 1.9.1. Adding `compact` then costs one prompt-cache miss, at the
+  OpenCode's Claude models in Pi 1.10.0. Adding `compact` then costs one prompt-cache miss, at the
   request that carries the compaction instruction.
 
 `compact` has no system prompt guidelines, so declaring it leaves the system prompt unchanged.
@@ -254,12 +254,12 @@ never files, processes, or permissions.
   system message, and Pi writes the summary. Live tests pass with Claude Fable 5.2, Opus 5.5,
   Sonnet 5.5, and Haiku 5.5 through both providers.
 - **`pi-openai-codex-compat`** 0.0.23 or later: Codex remote compaction handles `compact`, and the
-  instruction reaches Codex as a developer message. Live tests pass with GPT-6.2 Sol and GPT-6.2
+  instruction reaches Codex as a developer message. Live tests pass with GPT-6.2 Sol and GPT-6.3
   Astra. Version 0.0.22 and earlier drop the instruction, because they build Codex requests only
   from the stored session. Version 0.0.41 and later also serve Pi's `openai` provider with an
   OpenAI API key, where live tests pass with the same models.
 - Without a compat extension, Pi's built-in Responses adapters receive the instruction as a
-  developer message, and Pi writes the summary. Live tests pass with GPT-6.2 Sol and GPT-6.2
+  developer message, and Pi writes the summary. Live tests pass with GPT-6.2 Sol and GPT-6.3
   Astra through `openai-codex` and `openai`.
 
 ## Development

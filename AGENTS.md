@@ -3,7 +3,7 @@
 - This package adds context-threshold compaction instructions and the `compact` tool. Keep it
   focused on compaction. Session navigation and handoff experiments belong in
   `pi-session-tools`.
-- Support Pi `>=1.9.1 <1.10.0`. Keep Pi peer ranges bounded below the next Pi minor release and pin
+- Support Pi `>=1.10.0 <1.11.0`. Keep Pi peer ranges bounded below the next Pi minor release and pin
   development dependencies to the version actually tested. Do not keep fallbacks for Pi versions
   below the minimum.
 - Pi extensions run with full system permissions; keep side effects explicit and documented.
@@ -18,7 +18,7 @@
 - Test instructions at the provider boundary. Live tests must cover Anthropic and Codex through
   the packaged Pi CLI with the system prompt patcher and the provider's compat extension.
   Every Anthropic case runs on each newest Claude model in `test/support/live-models.ts`, and
-  every Codex scenario on each newest-generation Codex model, now GPT-6.2 Sol and Astra.
+  every Codex scenario on each newest-generation Codex model, now GPT-6.2 Sol and GPT-6.3 Astra.
   The lifecycle also runs, with and without the compat extension, through Pi's `openai`
   provider on each newest Codex model and through a `models.json` Anthropic provider at
   `https://api.anthropic.com` on each newest Claude model.

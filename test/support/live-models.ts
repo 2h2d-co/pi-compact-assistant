@@ -13,4 +13,4 @@ export const NEWEST_CLAUDE_MODELS = [
  * Every model of the newest Codex generation. Every Codex scenario runs on each of them, through
  * OpenAI Codex and the OpenAI API alike.
  */
-export const NEWEST_CODEX_MODELS = ["gpt-6.2-sol", "gpt-6.2-astra"] as const;
+export const NEWEST_CODEX_MODELS = ["gpt-6.2-sol", "gpt-6.3-astra"] as const;
