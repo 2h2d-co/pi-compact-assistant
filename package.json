@@ -50,7 +50,7 @@
     "pi-anthropic-compat": "0.0.31",
     "pi-openai-codex-compat": "0.0.45",
     "pi-system-prompt-patcher": "0.0.24",
-    "typebox": "1.4.9",
+    "typebox": "1.4.10",
     "typescript": "7.0.2"
   },
   "peerDependencies": {
