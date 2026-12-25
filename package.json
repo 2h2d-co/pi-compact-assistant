@@ -51,7 +51,7 @@
     "pi-openai-codex-compat": "0.0.45",
     "pi-system-prompt-patcher": "0.0.24",
     "typebox": "1.4.9",
-    "typescript": "7.0.2"
+    "typescript": "7.1.2"
   },
   "peerDependencies": {
     "@earendil-works/pi-coding-agent": ">=1.11.0 <1.12.0",
